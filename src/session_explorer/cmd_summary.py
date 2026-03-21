@@ -1,11 +1,11 @@
-"""sx-summary: Generate AI-powered summaries of extracted sessions.
+"""Generate AI-powered summaries of extracted sessions.
 
 Uses Claude API (via Claude Code OAuth credentials) to summarize sessions.
 
 Usage:
-    sx-summary SESSION_ID [SESSION_ID ...]
-    sx-summary --from-index [--new-only]
-    sx-summary --batch SESSION_ID SESSION_ID ...
+    sx summary SESSION_ID [SESSION_ID ...]
+    sx summary --from-index [--new-only]
+    sx summary --from-index --limit 20
 """
 from __future__ import annotations
 import argparse
@@ -193,7 +193,7 @@ def main():
                     found = True
                     break
             if not found:
-                print(f"WARNING: No extraction found for {sid_prefix}. Run sx-extract first.",
+                print(f"WARNING: No extraction found for {sid_prefix}. Run sx extract first.",
                       file=sys.stderr)
 
     if not targets:

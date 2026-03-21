@@ -1,11 +1,11 @@
-"""sx-extract: Deep extraction of session data to JSON.
+"""Deep extraction of session data to JSON.
 
 Fully parses session JSONL files and produces rich extractions.
 
 Usage:
-    sx-extract SESSION_ID [SESSION_ID ...]
-    sx-extract --from-index [--new-only]
-    sx-extract SESSION_ID --with-subagents
+    sx extract SESSION_ID [SESSION_ID ...]
+    sx extract --from-index [--new-only]
+    sx extract SESSION_ID --with-subagents
 """
 from __future__ import annotations
 import argparse
@@ -186,7 +186,7 @@ def main():
 
     if args.from_index:
         if not os.path.exists(INDEX_FILE):
-            print("ERROR: index.json not found. Run sx-index first.", file=sys.stderr)
+            print("ERROR: index.json not found. Run sx index first.", file=sys.stderr)
             sys.exit(1)
         with open(INDEX_FILE) as f:
             index = json.load(f)

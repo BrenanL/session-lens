@@ -1,16 +1,16 @@
-"""sx-report: Visualize and query session-explorer data.
+"""Visualize and query session-explorer data.
 
 Usage:
-    sx-report overview                  # all sessions grouped by project and status
-    sx-report attention                 # stalled / in-progress / needs-attention only
-    sx-report followups                 # all follow-up items across sessions
-    sx-report timeline                  # day-by-day view of what happened
-    sx-report lost                      # sessions that closed with unfinished work
-    sx-report lost --known ID,ID,ID     # exclude sessions you're already tracking
-    sx-report project <name>            # deep dive on one project
-    sx-report session <id>              # full detail on one session
-    sx-report topics                    # sessions grouped by topic tags
-    sx-report costs                     # cost breakdown (requires --with-costs index)
+    sx overview                         # all sessions grouped by project and status
+    sx attention                        # stalled / in-progress / needs-attention only
+    sx followups                        # all follow-up items across sessions
+    sx timeline                         # day-by-day view of what happened
+    sx lost                             # sessions that closed with unfinished work
+    sx lost --known ID,ID,ID            # exclude sessions you're already tracking
+    sx project <name>                   # deep dive on one project
+    sx session <id>                     # full detail on one session
+    sx topics                           # sessions grouped by topic tags
+    sx costs                            # cost breakdown (requires --with-costs index)
 """
 from __future__ import annotations
 import argparse
@@ -28,7 +28,7 @@ SESSIONS_DIR = cfg.extractions_dir()
 
 def load_index():
     if not os.path.exists(INDEX_FILE):
-        print("ERROR: index.json not found. Run sx-index first.", file=sys.stderr)
+        print("ERROR: index.json not found. Run sx index first.", file=sys.stderr)
         sys.exit(1)
     return json.load(open(INDEX_FILE))
 
@@ -315,7 +315,7 @@ def report_session(session_id: str):
     """Full detail on one session."""
     ext = load_extraction(session_id)
     if not ext:
-        print(f"No extraction found for {session_id}. Run sx-extract first.")
+        print(f"No extraction found for {session_id}. Run sx extract first.")
         return
 
     sid = ext["session_id"]
@@ -430,7 +430,7 @@ def report_costs():
             by_proj[proj]["tokens"] += cost.get("total_tokens", 0)
 
     if not has_costs:
-        print("No cost data available. Re-run sx-index with --with-costs.")
+        print("No cost data available. Re-run sx index with --with-costs.")
         return
 
     print(f"{'Project':<40} {'Sessions':>8} {'Cost':>10} {'Tokens':>14}")
@@ -488,12 +488,12 @@ Reports:
         report_lost(known)
     elif report == "project":
         if not args.args:
-            print("Usage: sx-report project <name>", file=sys.stderr)
+            print("Usage: sx project <name>", file=sys.stderr)
             sys.exit(1)
         report_project(args.args[0])
     elif report == "session":
         if not args.args:
-            print("Usage: sx-report session <id>", file=sys.stderr)
+            print("Usage: sx session <id>", file=sys.stderr)
             sys.exit(1)
         report_session(args.args[0])
     elif report == "topics":

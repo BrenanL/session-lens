@@ -1,13 +1,13 @@
-"""sx-index: Build the session index from Claude Code log files.
+"""Build the session index from Claude Code log files.
 
 Scans ~/.claude/projects/, cross-references history.jsonl and running PIDs,
 optionally enriches with ccusage cost data. Produces index.json.
 
 Usage:
-    sx-index --since 20260318
-    sx-index --project consolidation-run
-    sx-index --since 20260318 --with-costs
-    sx-index --all
+    sx index --since 20260318
+    sx index --project consolidation-run
+    sx index --since 20260318 --with-costs
+    sx index --all
 """
 from __future__ import annotations
 import argparse
@@ -125,10 +125,9 @@ def discover_sessions(since_date: str = None, project_filter: str = None) -> lis
             # Check for memory dir
             memory_dir = os.path.join(proj_path, "memory")
 
-            # Decode project path from dir name
-            project_real_path = "/" + proj_dir_name.replace("-", "/")
-            # Fix common patterns
-            project_real_path = project_real_path.replace("/home/user/", os.path.expanduser("~/"))
+            # Store the encoded dir name as the path reference
+            # (decoding is lossy — hyphens in names vs path separators are ambiguous)
+            project_real_path = proj_dir_name
 
             sessions.append({
                 "session_id": session_id,

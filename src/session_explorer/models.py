@@ -127,7 +127,7 @@ class SessionExtraction:
     # Cost
     cost: Optional[CostInfo] = None
 
-    # AI-generated (filled by sx-summary)
+    # AI-generated (filled by sx summary)
     summary: Optional[dict] = None
 
     def to_dict(self):
