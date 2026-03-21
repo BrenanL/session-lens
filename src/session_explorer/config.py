@@ -15,6 +15,7 @@ DEFAULT_CONFIG = {
     "claude_dir": "~/.claude",
     "backup_raw_logs": False,
     "backup_dir": "~/.backups",
+    "project_aliases": {},
 }
 
 CONFIG_PATH = os.path.expanduser("~/.session-explorer/config.json")
@@ -91,6 +92,33 @@ def backup_dir() -> str:
 def prompts_dir() -> str:
     """Prompts are bundled inside the package."""
     return os.path.join(os.path.dirname(os.path.abspath(__file__)), "prompts")
+
+
+def project_aliases() -> dict[str, list[str]]:
+    """Return project alias mapping.
+    Keys are canonical project names, values are lists of encoded dir names
+    that should merge under that name.
+    """
+    return load_config().get("project_aliases", {})
+
+
+def resolve_project_name(project_encoded: str) -> str:
+    """Resolve an encoded project dir name to its canonical project name.
+    Checks aliases first, then falls back to the standard prefix-stripping.
+    """
+    aliases = project_aliases()
+    for canonical, encoded_list in aliases.items():
+        if project_encoded in encoded_list:
+            return canonical
+
+    # Default: strip common prefixes
+    name = project_encoded
+    for prefix in ["-home-user-tmp-", "-home-user-dev-", "-home-user-exp-",
+                   "-home-user-notes-", "-home-user-tools-", "-home-user-showcase-",
+                   "-home-user-downloads-", "-home-user-"]:
+        if name.startswith(prefix):
+            return name[len(prefix):]
+    return name
 
 
 def ensure_dirs():

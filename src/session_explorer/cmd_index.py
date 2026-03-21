@@ -87,12 +87,8 @@ def discover_sessions(since_date: str = None, project_filter: str = None) -> lis
         if "pytest" in proj_dir_name:
             continue
 
-        # Derive project name
-        proj_name = proj_dir_name
-        for prefix in ["-home-user-tmp-", "-home-user-dev-", "-home-user-"]:
-            if proj_name.startswith(prefix):
-                proj_name = proj_name[len(prefix):]
-                break
+        # Derive project name (uses aliases from config)
+        proj_name = cfg.resolve_project_name(proj_dir_name)
 
         if project_filter and project_filter not in proj_name:
             continue
