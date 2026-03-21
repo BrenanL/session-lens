@@ -252,6 +252,15 @@ def report_project(project_name: str):
     project_sessions = [s for s in idx["sessions"] if project_name in s["project_name"]]
 
     if not project_sessions:
+        # Check if they passed a session ID instead of a project name
+        import re
+        if re.match(r'^[0-9a-f]{8}', project_name):
+            ext = load_extraction(project_name)
+            if ext:
+                print(f"'{project_name}' looks like a session ID. Did you mean: sx session {project_name}", file=sys.stderr)
+                print(f"Running that instead...\n", file=sys.stderr)
+                report_session(project_name)
+                return
         print(f"No sessions found matching '{project_name}'")
         return
 

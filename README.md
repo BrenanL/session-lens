@@ -46,6 +46,44 @@ sx index --since 20260318 --backup-raw
 sx config set backup_raw_logs true
 ```
 
+## Configuration
+
+All config lives in `~/.session-explorer/config.json`. Use the CLI to view and modify it — no need to find or edit the file directly.
+
+```bash
+sx config                           # show settings, paths, alias count
+sx config help                      # full list of config commands
+sx config get backup_raw_logs       # show a single setting
+sx config set backup_raw_logs true  # change a setting
+sx config delete some_key           # remove a setting
+sx config path                      # print the config file path
+```
+
+### Settings
+
+| Key | Default | Description |
+|-----|---------|-------------|
+| `data_dir` | `~/.session-explorer` | Where index, extractions, and raw logs are stored |
+| `claude_dir` | `~/.claude` | Claude Code's data directory |
+| `backup_raw_logs` | `false` | Automatically copy raw JSONL files when indexing |
+| `backup_dir` | `~/.backups` | Location for full backups |
+| `project_aliases` | `{}` | Map project names to encoded dir paths (see below) |
+
+### Project Aliases
+
+When you move a project directory (e.g. `~/tmp/consulting-research` to `~/notes/consulting-research`), Claude Code creates a new project entry. Aliases merge these so they appear as one project in all reports.
+
+```bash
+sx config alias                              # list all aliases
+sx config alias consulting-research          # show one alias
+sx config alias my-project create            # create a new alias
+sx config alias my-project add -home-user-notes-my-project   # add a path
+sx config alias my-project rm -home-user-tmp-my-project      # remove a path
+sx config alias my-project delete            # delete the whole alias
+```
+
+Encoded dir names match the directory names under `~/.claude/projects/` (e.g. `-home-user-tmp-consulting-research`). You can find these with `ls ~/.claude/projects/`.
+
 ## What Each Script Does
 
 ### `sx index` — Build the session index
