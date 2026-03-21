@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""sx: Session Explorer CLI — works from any directory.
+
+Usage:
+    sx index [--since DATE] [--project NAME] [--with-costs] [--backup-raw] [--all]
+    sx extract [SESSION_ID ...] [--from-index] [--new-only] [--with-subagents] [--max-entries N]
+    sx summary [SESSION_ID ...] [--from-index] [--new-only] [--model MODEL]
+    sx report <type> [args...] [--known ID,ID]
+    sx config                           # show current config
+    sx config set KEY VALUE             # update config
+"""
+from __future__ import annotations
+import os
+import sys
+import subprocess
+
+# Resolve the real script dir (follows symlinks)
+SCRIPT_DIR = os.path.dirname(os.path.realpath(__file__))
+LIB_DIR = os.path.join(SCRIPT_DIR, "..", "lib")
+sys.path.insert(0, LIB_DIR)
+
+import config as cfg
+
+
+def run_script(name: str, args: list[str]):
+    """Run one of the sx-* scripts, forwarding args."""
+    script = os.path.join(SCRIPT_DIR, f"sx-{name}")
+    if not os.path.exists(script):
+        print(f"Unknown command: {name}", file=sys.stderr)
+        print(f"Available: index, extract, summary, report, config", file=sys.stderr)
+        sys.exit(1)
+    os.execv(sys.executable, [sys.executable, script] + args)
+
+
+def cmd_config(args: list[str]):
+    """Show or update config."""
+    if not args:
+        # Show config
+        import json
+        conf = cfg.load_config()
+        print(json.dumps(conf, indent=2))
+        print(f"\nConfig file: {cfg.CONFIG_PATH}")
+        print(f"Data dir:    {cfg.data_dir()}")
+        print(f"Index:       {cfg.index_file()}")
+        print(f"Sessions:    {cfg.extractions_dir()}")
+        print(f"Raw logs:    {cfg.raw_logs_dir()}")
+        return
+
+    if args[0] == "set" and len(args) >= 3:
+        import json
+        key = args[1]
+        value = args[2]
+        # Parse booleans
+        if value.lower() in ("true", "yes", "1"):
+            value = True
+        elif value.lower() in ("false", "no", "0"):
+            value = False
+
+        conf = {}
+        if os.path.exists(cfg.CONFIG_PATH):
+            with open(cfg.CONFIG_PATH) as f:
+                conf = json.load(f)
+        conf[key] = value
+        with open(cfg.CONFIG_PATH, "w") as f:
+            json.dump(conf, f, indent=2)
+            f.write("\n")
+        print(f"Set {key} = {value}")
+        return
+
+    print("Usage: sx config | sx config set KEY VALUE", file=sys.stderr)
+
+
+def main():
+    if len(sys.argv) < 2:
+        print(__doc__)
+        sys.exit(0)
+
+    command = sys.argv[1]
+    args = sys.argv[2:]
+
+    if command in ("index", "extract", "summary", "report"):
+        run_script(command, args)
+    elif command == "config":
+        cmd_config(args)
+    elif command in ("-h", "--help", "help"):
+        print(__doc__)
+    else:
+        # Maybe they typed a report name directly: sx timeline, sx attention, etc
+        report_types = {"overview", "attention", "followups", "timeline", "lost",
+                        "project", "session", "topics", "costs"}
+        if command in report_types:
+            run_script("report", [command] + args)
+        else:
+            print(f"Unknown command: {command}", file=sys.stderr)
+            print(__doc__)
+            sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

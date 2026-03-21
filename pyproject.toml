@@ -1,0 +1,15 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "session-explorer"
+version = "0.1.0"
+description = "Extract, index, and summarize Claude Code session logs"
+requires-python = ">=3.10"
+
+[project.scripts]
+sx = "session_explorer.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/session_explorer"]
