@@ -149,12 +149,22 @@ def main():
     parser = argparse.ArgumentParser(description="AI-powered session summarization")
     parser.add_argument("session_ids", nargs="*", help="Session ID prefixes")
     parser.add_argument("--from-index", action="store_true",
-                        help="Summarize all extracted sessions")
+                        help="Summarize all extracted sessions (implies --new-only unless --rescan)")
     parser.add_argument("--new-only", action="store_true",
                         help="Only summarize sessions without existing summaries")
+    parser.add_argument("--rescan", action="store_true",
+                        help="Re-summarize even sessions that already have summaries")
     parser.add_argument("--model", default="claude-haiku-4-5-20251001",
                         help="Model to use for summarization")
+    parser.add_argument("--yes", "-y", action="store_true",
+                        help="Skip confirmation prompt for large batches")
+    parser.add_argument("--limit", type=int, default=0,
+                        help="Max number of sessions to summarize (0=no limit)")
     args = parser.parse_args()
+
+    # --from-index defaults to --new-only behavior unless --rescan is set
+    if args.from_index and not args.rescan:
+        args.new_only = True
 
     # Find extraction files to summarize
     targets = []
@@ -189,6 +199,28 @@ def main():
     if not targets:
         print("No sessions to summarize.", file=sys.stderr)
         sys.exit(0)
+
+    # Apply limit
+    if args.limit > 0 and len(targets) > args.limit:
+        print(f"Limiting to {args.limit} of {len(targets)} sessions.", file=sys.stderr)
+        targets = targets[:args.limit]
+
+    # Warn on large batches
+    WARN_THRESHOLD = 20
+    if len(targets) > WARN_THRESHOLD and not args.yes:
+        est_minutes = len(targets) * 3 / 60  # ~3s per call
+        est_cost = len(targets) * 4000 * 0.80 / 1_000_000 + len(targets) * 400 * 4.0 / 1_000_000
+        print(f"\n  About to summarize {len(targets)} sessions.", file=sys.stderr)
+        print(f"  Estimated: ~{est_minutes:.0f} minutes, ~${est_cost:.2f} (haiku)", file=sys.stderr)
+        print(f"  Use --limit N to cap, or --yes to skip this prompt.\n", file=sys.stderr)
+        try:
+            response = input("  Continue? [y/N] ")
+            if response.lower() not in ("y", "yes"):
+                print("Cancelled.", file=sys.stderr)
+                sys.exit(0)
+        except (EOFError, KeyboardInterrupt):
+            print("\nCancelled.", file=sys.stderr)
+            sys.exit(0)
 
     print(f"Summarizing {len(targets)} sessions with {args.model}...", file=sys.stderr)
 

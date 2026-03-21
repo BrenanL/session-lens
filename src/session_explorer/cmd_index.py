@@ -360,6 +360,33 @@ def main():
                     backed += 1
         print(f"  {backed} raw log files backed up to {raw_dir}", file=sys.stderr)
 
+        # Backup memory directories for each project
+        mem_backed = 0
+        seen_projects = set()
+        for s in index["sessions"]:
+            proj = s["project_encoded"]
+            if proj in seen_projects:
+                continue
+            seen_projects.add(proj)
+            mem_src = s["files"].get("memory_dir", "")
+            if not mem_src or not os.path.isdir(mem_src):
+                continue
+            # Check if there are actual files in it
+            mem_files = [f for f in os.listdir(mem_src) if not f.startswith(".")]
+            if not mem_files:
+                continue
+            dest_mem = os.path.join(raw_dir, proj, "memory")
+            os.makedirs(dest_mem, exist_ok=True)
+            for mf in mem_files:
+                src_file = os.path.join(mem_src, mf)
+                dest_file = os.path.join(dest_mem, mf)
+                if os.path.isfile(src_file):
+                    if not os.path.exists(dest_file) or os.path.getmtime(src_file) > os.path.getmtime(dest_file):
+                        shutil.copy2(src_file, dest_file)
+                        mem_backed += 1
+        if mem_backed:
+            print(f"  {mem_backed} memory files backed up", file=sys.stderr)
+
     # Also print a quick summary to stdout
     by_project = {}
     for s in index["sessions"]:
