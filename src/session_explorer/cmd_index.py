@@ -23,6 +23,7 @@ from session_explorer.parse_session import parse_session_quick
 from session_explorer.parse_history import load_history, get_session_labels
 from session_explorer.enrich_ccusage import get_session_cost, ccusage_available
 from session_explorer.models import save_json
+from session_explorer.session_filter import classify_session
 from session_explorer import config as cfg
 
 PROJECTS_DIR = cfg.projects_dir()
@@ -234,6 +235,7 @@ def build_index(since_date: str = None, project_filter: str = None,
         else:
             extracted = ""
 
+        # Build entry first, then classify
         entry = {
             "session_id": sid,
             "slug": quick["slug"],
@@ -272,6 +274,7 @@ def build_index(since_date: str = None, project_filter: str = None,
             "cost": cost,
             "subagents": subagents,
         }
+        entry["session_class"] = classify_session(entry, "index")
         index_entries.append(entry)
 
     # Sort by last entry time descending

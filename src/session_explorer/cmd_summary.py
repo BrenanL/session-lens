@@ -16,6 +16,7 @@ import sys
 
 from session_explorer.claude_api import call_claude
 from session_explorer.models import save_json, load_json
+from session_explorer.session_filter import is_noise
 from session_explorer import config as cfg
 
 SESSIONS_DIR = cfg.extractions_dir()
@@ -160,6 +161,8 @@ def main():
                         help="Skip confirmation prompt for large batches")
     parser.add_argument("--limit", type=int, default=0,
                         help="Max number of sessions to summarize (0=no limit)")
+    parser.add_argument("--all", dest="show_all", action="store_true",
+                        help="Include noise sessions (empty/failed). Skipped by default.")
     args = parser.parse_args()
 
     # --from-index defaults to --new-only behavior unless --rescan is set
@@ -168,6 +171,7 @@ def main():
 
     # Find extraction files to summarize
     targets = []
+    noise_skipped = 0
 
     if args.from_index:
         for fname in sorted(os.listdir(SESSIONS_DIR)):
@@ -176,6 +180,9 @@ def main():
             path = os.path.join(SESSIONS_DIR, fname)
             extraction = load_json(path)
             if args.new_only and extraction.get("summary"):
+                continue
+            if not args.show_all and is_noise(extraction, "extraction"):
+                noise_skipped += 1
                 continue
             targets.append((fname, path, extraction))
     else:
@@ -195,6 +202,10 @@ def main():
             if not found:
                 print(f"WARNING: No extraction found for {sid_prefix}. Run sx extract first.",
                       file=sys.stderr)
+
+    if noise_skipped:
+        print(f"  Skipped {noise_skipped} noise sessions (use --all to include)",
+              file=sys.stderr)
 
     if not targets:
         print("No sessions to summarize.", file=sys.stderr)

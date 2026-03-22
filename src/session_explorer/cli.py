@@ -5,12 +5,15 @@ Usage:
     sx index [--since DATE] [--project NAME] [--with-costs] [--backup-raw] [--all]
     sx extract [SESSION_ID ...] [--from-index] [--new-only] [--with-subagents] [--max-entries N]
     sx summary [SESSION_ID ...] [--from-index] [--new-only] [--model MODEL]
-    sx report <type> [args...] [--known ID,ID]
+    sx briefing <project|all> [--since DATE] [--until DATE] [--summarize] [--yes]
+    sx report <type> [args...] [--since DATE] [--until DATE] [--all] [--known ID,ID]
     sx config                           # show current config
     sx config set KEY VALUE             # update config
 
 Report shortcuts (sx <type> is the same as sx report <type>):
     sx overview | attention | followups | timeline | lost | project | session | topics | costs
+
+All reports support --since/--until (YYYYMMDD) for date filtering and --all to include noise sessions.
 """
 from __future__ import annotations
 import os
@@ -40,6 +43,10 @@ def main():
     elif command == "report":
         from session_explorer.cmd_report import main as cmd_main
         sys.argv = ["sx-report"] + args
+        cmd_main()
+    elif command == "briefing":
+        from session_explorer.cmd_briefing import main as cmd_main
+        sys.argv = ["sx-briefing"] + args
         cmd_main()
     elif command == "config":
         cmd_config(args)

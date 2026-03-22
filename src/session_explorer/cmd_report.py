@@ -11,6 +11,11 @@ Usage:
     sx session <id>                     # full detail on one session
     sx topics                           # sessions grouped by topic tags
     sx costs                            # cost breakdown (requires --with-costs index)
+
+All reports support:
+    --since DATE    Filter sessions from date (YYYYMMDD or YYYY-MM-DD)
+    --until DATE    Filter sessions until date (YYYYMMDD or YYYY-MM-DD)
+    --all           Include noise sessions (empty/failed) that are hidden by default
 """
 from __future__ import annotations
 import argparse
@@ -18,9 +23,11 @@ import json
 import os
 import sys
 from collections import defaultdict
-import importlib
 
 from session_explorer import config as cfg
+from session_explorer.session_filter import (
+    is_noise, filter_by_date, classify_session,
+)
 
 INDEX_FILE = cfg.index_file()
 SESSIONS_DIR = cfg.extractions_dir()
@@ -42,10 +49,34 @@ def load_extraction(session_id: str) -> dict | None:
 
 def load_all_extractions() -> list[dict]:
     results = []
+    if not os.path.isdir(SESSIONS_DIR):
+        return results
     for f in sorted(os.listdir(SESSIONS_DIR)):
         if f.endswith(".json"):
             results.append(json.load(open(os.path.join(SESSIONS_DIR, f))))
     return results
+
+
+def _apply_filters_index(sessions: list[dict], filters: dict) -> list[dict]:
+    """Apply date and noise filters to index-format sessions."""
+    if not filters:
+        return sessions
+    result = sessions
+    if not filters.get("show_all"):
+        result = [s for s in result if not is_noise(s, "index")]
+    result = filter_by_date(result, filters.get("since"), filters.get("until"))
+    return result
+
+
+def _apply_filters_extraction(extractions: list[dict], filters: dict) -> list[dict]:
+    """Apply date and noise filters to extraction-format sessions."""
+    if not filters:
+        return extractions
+    result = extractions
+    if not filters.get("show_all"):
+        result = [e for e in result if not is_noise(e, "extraction")]
+    result = filter_by_date(result, filters.get("since"), filters.get("until"))
+    return result
 
 
 def fmt_size(b: int) -> str:
@@ -59,12 +90,14 @@ def fmt_size(b: int) -> str:
 # ---------------------------------------------------------------------------
 # Report: overview
 # ---------------------------------------------------------------------------
-def report_overview():
+def report_overview(filters=None):
     """All sessions grouped by project and status."""
     idx = load_index()
+    sessions = _apply_filters_index(idx["sessions"], filters)
+
     by_proj = defaultdict(lambda: defaultdict(list))
 
-    for s in idx["sessions"]:
+    for s in sessions:
         sid = s["session_id"][:8]
         ext = load_extraction(sid)
         if ext and ext.get("summary"):
@@ -79,7 +112,7 @@ def report_overview():
         proc = s["process"]["status"]
         by_proj[s["project_name"]][status].append((sid, one_line, date, proc))
 
-    total = idx["total_sessions"]
+    total = len(sessions)
     print(f"Session Overview — {total} sessions\n")
 
     for proj in sorted(by_proj):
@@ -103,9 +136,11 @@ def report_overview():
 # ---------------------------------------------------------------------------
 # Report: attention
 # ---------------------------------------------------------------------------
-def report_attention():
+def report_attention(filters=None):
     """Sessions needing attention (stalled / in-progress / needs-attention)."""
     extractions = load_all_extractions()
+    extractions = _apply_filters_extraction(extractions, filters)
+
     attention = []
     for d in extractions:
         s = d.get("summary", {})
@@ -134,9 +169,11 @@ def report_attention():
 # ---------------------------------------------------------------------------
 # Report: followups
 # ---------------------------------------------------------------------------
-def report_followups():
+def report_followups(filters=None):
     """All follow-up items across sessions."""
     extractions = load_all_extractions()
+    extractions = _apply_filters_extraction(extractions, filters)
+
     total = 0
     for d in extractions:
         s = d.get("summary", {})
@@ -158,9 +195,11 @@ def report_followups():
 # ---------------------------------------------------------------------------
 # Report: timeline
 # ---------------------------------------------------------------------------
-def report_timeline():
+def report_timeline(filters=None):
     """Day-by-day timeline of sessions."""
     extractions = load_all_extractions()
+    extractions = _apply_filters_extraction(extractions, filters)
+
     by_day = defaultdict(list)
 
     for d in extractions:
@@ -189,13 +228,14 @@ def report_timeline():
 # ---------------------------------------------------------------------------
 # Report: lost
 # ---------------------------------------------------------------------------
-def report_lost(known_ids: set[str] = None):
+def report_lost(known_ids: set[str] = None, filters=None):
     """Sessions that closed with unfinished work and aren't being tracked."""
     if known_ids is None:
         known_ids = set()
 
     idx = load_index()
     extractions = load_all_extractions()
+    extractions = _apply_filters_extraction(extractions, filters)
 
     # Build set of currently running session IDs
     running_sids = set()
@@ -230,12 +270,12 @@ def report_lost(known_ids: set[str] = None):
 
     print(f"{len(lost)} sessions with unfinished work that you're not tracking:\n")
     for d in lost:
-        s = d["summary"]
+        s = d.get("summary", {})
         sid = d["session_id"][:8]
         full_sid = d["session_id"]
         proj = d.get("project_name", "?")
         date = d.get("last_entry_ts", "")[:10]
-        print(f"[{sid}] {proj} ({date}) — {s['status']}")
+        print(f"[{sid}] {proj} ({date}) — {s.get('status', '?')}")
         print(f"  {s.get('one_line', '?')}")
         for fu in s.get("followups", [])[:3]:
             print(f"    -> {fu}")
@@ -246,7 +286,7 @@ def report_lost(known_ids: set[str] = None):
 # ---------------------------------------------------------------------------
 # Report: project
 # ---------------------------------------------------------------------------
-def report_project(project_name: str):
+def report_project(project_name: str, filters=None):
     """Deep dive on one project."""
     idx = load_index()
     project_sessions = [s for s in idx["sessions"] if project_name in s["project_name"]]
@@ -262,6 +302,13 @@ def report_project(project_name: str):
                 report_session(project_name)
                 return
         print(f"No sessions found matching '{project_name}'")
+        return
+
+    # Apply filters
+    project_sessions = _apply_filters_index(project_sessions, filters)
+
+    if not project_sessions:
+        print(f"No sessions matching filters for '{project_name}'")
         return
 
     proj = project_sessions[0]["project_name"]
@@ -386,9 +433,11 @@ def report_session(session_id: str):
 # ---------------------------------------------------------------------------
 # Report: topics
 # ---------------------------------------------------------------------------
-def report_topics():
+def report_topics(filters=None):
     """Sessions grouped by topic tags."""
     extractions = load_all_extractions()
+    extractions = _apply_filters_extraction(extractions, filters)
+
     by_topic = defaultdict(list)
 
     for d in extractions:
@@ -414,13 +463,15 @@ def report_topics():
 # ---------------------------------------------------------------------------
 # Report: costs
 # ---------------------------------------------------------------------------
-def report_costs():
+def report_costs(filters=None):
     """Cost breakdown by project (requires --with-costs index)."""
     idx = load_index()
+    sessions = _apply_filters_index(idx["sessions"], filters)
+
     by_proj = defaultdict(lambda: {"sessions": 0, "cost": 0.0, "tokens": 0})
 
     has_costs = False
-    for s in idx["sessions"]:
+    for s in sessions:
         proj = s["project_name"]
         by_proj[proj]["sessions"] += 1
         cost = s.get("cost")
@@ -464,42 +515,57 @@ Reports:
   session <id>          Full detail on one session
   topics                Sessions grouped by topic tags
   costs                 Cost breakdown by project
+
+Filters (all reports):
+  --since DATE          Show sessions from date (YYYYMMDD or YYYY-MM-DD)
+  --until DATE          Show sessions until date (YYYYMMDD or YYYY-MM-DD)
+  --all                 Include noise sessions (empty/failed) hidden by default
         """,
     )
     parser.add_argument("report", help="Report type")
     parser.add_argument("args", nargs="*", help="Report-specific arguments")
     parser.add_argument("--known", help="Comma-separated session IDs you're already tracking (for 'lost' report)")
+    parser.add_argument("--since", help="Filter sessions from date (YYYYMMDD or YYYY-MM-DD)")
+    parser.add_argument("--until", help="Filter sessions until date (YYYYMMDD or YYYY-MM-DD)")
+    parser.add_argument("--all", dest="show_all", action="store_true",
+                        help="Include noise sessions (empty/failed) hidden by default")
 
     args = parser.parse_args()
     report = args.report.lower()
 
+    filters = {
+        "since": args.since,
+        "until": args.until,
+        "show_all": args.show_all,
+    }
+
     if report == "overview":
-        report_overview()
+        report_overview(filters)
     elif report == "attention":
-        report_attention()
+        report_attention(filters)
     elif report == "followups":
-        report_followups()
+        report_followups(filters)
     elif report == "timeline":
-        report_timeline()
+        report_timeline(filters)
     elif report == "lost":
         known = set()
         if args.known:
             known = set(args.known.split(","))
-        report_lost(known)
+        report_lost(known, filters)
     elif report == "project":
         if not args.args:
             print("Usage: sx project <name>", file=sys.stderr)
             sys.exit(1)
-        report_project(args.args[0])
+        report_project(args.args[0], filters)
     elif report == "session":
         if not args.args:
             print("Usage: sx session <id>", file=sys.stderr)
             sys.exit(1)
         report_session(args.args[0])
     elif report == "topics":
-        report_topics()
+        report_topics(filters)
     elif report == "costs":
-        report_costs()
+        report_costs(filters)
     else:
         parser.print_help()
         sys.exit(1)

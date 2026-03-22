@@ -32,6 +32,11 @@ sx summary --from-index
 sx attention              # what needs attention?
 sx timeline               # what happened each day?
 sx lost --known ID1,ID2   # what slipped through the cracks?
+
+# 5. Get a scoped briefing (best for LLM-assisted project catch-up)
+sx briefing consolidation-run              # last 7 days, compact output
+sx briefing all --since 20260314           # all projects, date-scoped
+sx briefing my-project --summarize         # on-demand summarize + briefing
 ```
 
 All data lives in `~/.session-explorer/` (configurable via `sx config`).
@@ -45,6 +50,21 @@ sx index --since 20260318 --backup-raw
 # Permanent: always backup raw logs
 sx config set backup_raw_logs true
 ```
+
+## Filtering
+
+All report commands support date filtering and noise suppression:
+
+```bash
+sx timeline --since 20260318                 # sessions from March 18 onward
+sx attention --since 20260314 --until 20260321  # date range
+sx project my-project --since 20260318       # scoped project report
+sx followups --since 20260318                # recent follow-ups only
+```
+
+Dates can be `YYYYMMDD` or `YYYY-MM-DD`.
+
+**Noise suppression** is on by default — empty sessions (0 turns) and failed sessions (rate-limited, crashed before assistant responded) are hidden. Use `--all` to include them.
 
 ## Configuration
 
@@ -90,6 +110,8 @@ Encoded dir names match the directory names under `~/.claude/projects/` (e.g. `-
 
 Scans `~/.claude/projects/` for session JSONL files. For each: reads only the first/last few lines (fast even for 50M+ files), cross-references running PIDs, `history.jsonl` prompt labels, plan files, and subagent metadata.
 
+Each session is classified as `empty`, `failed`, `minimal`, or `substantive` based on turn counts and tool use — used for noise filtering in all downstream commands.
+
 ```bash
 sx index --since 20260318              # sessions modified since date
 sx index --project telescope-mcp       # filter to one project
@@ -101,6 +123,7 @@ sx index --all                         # everything, no date filter
 - File locations (log, subagent dir, tool-results dir, memory dir, plan file)
 - Opening prompt and last prompt (truncated)
 - Stats (entry count, user turns, assistant turns, tool uses)
+- Session classification (`session_class`: empty/failed/minimal/substantive)
 - Process status (running/dead/unknown via PID check)
 - History prompts (from `~/.claude/history.jsonl`)
 - Cost/token data (if `--with-costs`)
@@ -131,12 +154,13 @@ sx extract 43995557 --max-entries 500        # cap parsing for huge logs
 
 ### `sx summary` — AI-powered summarization
 
-Feeds extracted session data through a prompt template and calls Claude (haiku by default) to generate structured summaries.
+Feeds extracted session data through a prompt template and calls Claude (haiku by default) to generate structured summaries. Noise sessions (empty/failed) are skipped by default.
 
 ```bash
 sx summary 8b55043a                   # summarize one session
 sx summary --from-index --new-only    # batch summarize all unsummarized
 sx summary 8b55043a --model claude-sonnet-4-6  # use a different model
+sx summary --from-index --all         # include noise sessions
 ```
 
 **Produces:** Embeds a `summary` object into each extraction JSON:
@@ -152,26 +176,52 @@ sx summary 8b55043a --model claude-sonnet-4-6  # use a different model
 }
 ```
 
-**Token usage:** ~4K input + ~400 output per session (haiku). 64 sessions ≈ $0.30.
+**Note:** The `status` field is Haiku's qualitative judgment — see [NOTES.md](NOTES.md) for known limitations. Use `session_class` for reliable filtering.
+
+**Token usage:** ~4K input + ~400 output per session (haiku). 64 sessions ~ $0.30.
 
 **Auth:** Uses Claude Code OAuth credentials from `~/.claude/.credentials.json`. No API key needed.
+
+### `sx briefing` — Scoped project briefing
+
+Generates a compact, LLM-optimized data package for a project and time range. Designed to be consumed by an agent that will synthesize a narrative for the user.
+
+```bash
+sx briefing consolidation-run              # last 7 days (default)
+sx briefing all --since 20260314           # all projects
+sx briefing my-project --summarize         # on-demand extract + summarize first
+sx briefing my-project --summarize --yes   # skip confirmation
+```
+
+What it does:
+1. Scopes to project + date range
+2. Filters out noise sessions (empty/failed)
+3. Shows summarized sessions with full summary data
+4. Shows unsummarized sessions with index-level metadata (opening prompt, stats)
+5. With `--summarize`: extracts and summarizes unsummarized sessions on demand
+
+The output is a data package — narrative synthesis is left to the consuming agent.
+
+**Token usage:** Zero without `--summarize`. With `--summarize`, same as `sx summary` for newly processed sessions.
 
 ### `sx report` — Visualize and query
 
 Reads the pre-computed index and extractions. No API calls. Ten report types:
 
 ```bash
-sx report overview                      # all sessions grouped by project and status
-sx report attention                     # stalled / in-progress / needs-attention
-sx report followups                     # every follow-up item across all sessions
-sx report timeline                      # day-by-day view of what happened
-sx report lost                          # unfinished sessions you're not tracking
-sx report lost --known ID1,ID2,ID3      # exclude sessions you know about
-sx report project consulting-research   # deep dive on one project
-sx report session 8b55043a              # full detail on one session
-sx report topics                        # sessions grouped by topic tags
-sx report costs                         # cost breakdown (needs --with-costs index)
+sx overview                             # all sessions grouped by project and status
+sx attention                            # stalled / in-progress / needs-attention
+sx followups                            # every follow-up item across all sessions
+sx timeline                             # day-by-day view of what happened
+sx lost                                 # unfinished sessions you're not tracking
+sx lost --known ID1,ID2,ID3             # exclude sessions you know about
+sx project consulting-research          # deep dive on one project
+sx session 8b55043a                     # full detail on one session
+sx topics                               # sessions grouped by topic tags
+sx costs                                # cost breakdown (needs --with-costs index)
 ```
+
+All reports support `--since DATE`, `--until DATE`, and `--all` flags.
 
 **Token usage:** Zero. Reads local JSON files only.
 
@@ -196,7 +246,9 @@ session-explorer/
 │   ├── cmd_index.py            # sx index
 │   ├── cmd_extract.py          # sx extract
 │   ├── cmd_summary.py          # sx summary
+│   ├── cmd_briefing.py         # sx briefing
 │   ├── cmd_report.py           # sx report / sx <shortcut>
+│   ├── session_filter.py       # Session classification & filtering
 │   ├── config.py               # Config loader
 │   ├── claude_api.py           # OAuth credential auth + API client
 │   ├── enrich_ccusage.py       # ccusage cost/token enrichment
@@ -205,6 +257,9 @@ session-explorer/
 │   ├── parse_session.py        # JSONL session log parser
 │   └── prompts/
 │       └── summarize-session.md
+├── docs/
+│   └── improvements.md         # Design decisions and improvement plan
+├── NOTES.md                    # Development notes and known issues
 ├── pyproject.toml              # Package definition
 ├── .gitignore
 └── README.md
@@ -218,7 +273,14 @@ session-explorer/
 
 ## For Agents
 
-The output files are designed for agent consumption. An agent in any project can orient itself by reading the pre-computed JSON:
+The output files are designed for agent consumption. The fastest way to get oriented on a project:
+
+```bash
+# Single command — scoped, filtered, ready to synthesize
+sx briefing my-project
+```
+
+Or for programmatic access:
 
 ```python
 import json
@@ -226,14 +288,17 @@ import json
 # Load the index
 index = json.load(open(os.path.expanduser("~/.session-explorer/index.json")))
 
-# Find sessions for a project
-sessions = [s for s in index["sessions"] if s["project_name"] == "consulting-research"]
+# Find substantive sessions for a project
+sessions = [s for s in index["sessions"]
+            if s["project_name"] == "consulting-research"
+            and s.get("session_class") == "substantive"]
 
-# Check which need attention
+# Load summaries
 for s in sessions:
-    ext = json.load(open(os.path.expanduser(f"~/.session-explorer/sessions/{s['session_id'][:8]}.json")))
+    ext = json.load(open(os.path.expanduser(
+        f"~/.session-explorer/sessions/{s['session_id'][:8]}.json")))
     summary = ext.get("summary", {})
-    if summary.get("status") in ("stalled", "in-progress"):
+    if summary:
         print(summary["one_line"], summary.get("followups", []))
 ```
 
@@ -249,6 +314,7 @@ Tested on a week with 64 sessions (2,115 total files including subagents):
 | `sx index --with-costs` | ~30s | $0 | Same + ccusage parsing per session |
 | `sx extract --from-index` | ~30s | $0 | Full parse of all 64 sessions |
 | `sx summary --from-index` | ~3min | ~$0.30 | 64 haiku API calls |
+| `sx briefing <project>` | instant | $0 | Reads pre-computed JSON |
 | `sx report <any>` | instant | $0 | Reads pre-computed JSON |
 
 Large sessions (58M) are handled via `--max-entries` which reads first N + last N entries instead of the full file.
