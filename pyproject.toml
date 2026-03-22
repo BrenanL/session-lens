@@ -3,7 +3,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "session-explorer"
+name = "session-lens"
 version = "0.1.0"
 description = "Extract, index, and summarize Claude Code session logs"
 requires-python = ">=3.10"

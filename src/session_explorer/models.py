@@ -1,4 +1,4 @@
-"""Data models for session-explorer."""
+"""Data models for session-lens."""
 from __future__ import annotations
 from dataclasses import dataclass, field, asdict
 from typing import Optional

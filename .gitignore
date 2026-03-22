@@ -8,7 +8,7 @@ __pycache__/
 .env.local
 .env.*.local
 
-# Generated artifacts (legacy, now lives in ~/.session-explorer/)
+# Generated artifacts (lives in ~/.session-lens/)
 output/
 
 # Build artifacts

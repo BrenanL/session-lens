@@ -1,9 +1,9 @@
-"""Configuration loader for session-explorer.
+"""Configuration loader for session-lens.
 
-Config file location: ~/.session-explorer/config.json
+Config file location: ~/.session-lens/config.json
 
 All scripts resolve paths through this module so output
-goes to ~/.session-explorer/ regardless of where the
+goes to ~/.session-lens/ regardless of where the
 scripts are invoked from.
 """
 from __future__ import annotations
@@ -11,14 +11,14 @@ import json
 import os
 
 DEFAULT_CONFIG = {
-    "data_dir": "~/.session-explorer",
+    "data_dir": "~/.session-lens",
     "claude_dir": "~/.claude",
     "backup_raw_logs": False,
     "backup_dir": "~/.backups",
     "project_aliases": {},
 }
 
-CONFIG_PATH = os.path.expanduser("~/.session-explorer/config.json")
+CONFIG_PATH = os.path.expanduser("~/.session-lens/config.json")
 
 _config = None
 
@@ -44,7 +44,7 @@ def load_config() -> dict:
 
 
 def data_dir() -> str:
-    """Root data directory (~/.session-explorer)."""
+    """Root data directory (~/.session-lens)."""
     return load_config()["data_dir"]
 
 

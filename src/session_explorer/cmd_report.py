@@ -1,4 +1,4 @@
-"""Visualize and query session-explorer data.
+"""Visualize and query session-lens data.
 
 Usage:
     sx overview                         # all sessions grouped by project and status

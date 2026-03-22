@@ -1,4 +1,4 @@
-# Session Explorer Roadmap
+# Session Lens Roadmap
 
 Ideas, priorities, and design notes for the future of sx. This is a living document — agents and humans should update it as things get built, deprioritized, or reconsidered.
 
@@ -517,7 +517,7 @@ How sx connects to other tools in the ecosystem:
 ```
 brief (codebase crawler)
   ↕ context generation combines structure + history
-sx (session explorer)
+sx (session lens)
   ↕ beads task correlation
 beads (task management)
   ↕ task-to-session mapping

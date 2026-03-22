@@ -1,4 +1,4 @@
-# Session Explorer — Development Notes
+# Session Lens — Development Notes
 
 ## Status Determination: Known Issues
 

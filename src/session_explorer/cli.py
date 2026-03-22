@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""sx: Session Explorer CLI.
+"""sx: Session Lens CLI.
 
 Usage:
     sx index [--since DATE] [--project NAME] [--with-costs] [--backup-raw] [--all]
@@ -104,7 +104,7 @@ Usage:
   sx config edit                    Print path for manual editing
 
 Settings:
-  data_dir          Where sx stores data (default: ~/.session-explorer)
+  data_dir          Where sx stores data (default: ~/.session-lens)
   claude_dir        Claude Code directory (default: ~/.claude)
   backup_raw_logs   Auto-backup raw JSONL files on index (default: false)
   backup_dir        Where full backups go (default: ~/.backups)

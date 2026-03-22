@@ -1,2 +1,2 @@
-"""session-explorer: Extract, index, and summarize Claude Code session logs."""
+"""session-lens: Extract, index, and summarize Claude Code session logs."""
 __version__ = "0.1.0"

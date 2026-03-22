@@ -1,4 +1,4 @@
-# session-explorer
+# session-lens
 
 Extract, index, and summarize Claude Code session logs across all projects.
 
@@ -8,10 +8,10 @@ After a crash, context switch, or busy week, answers: **"What were all my agents
 
 ```bash
 # Install as a CLI tool (requires uv)
-uv tool install -e /path/to/session-explorer
+uv tool install -e /path/to/session-lens
 
 # Or reinstall after changes
-uv tool install -e /path/to/session-explorer --force
+uv tool install -e /path/to/session-lens --force
 ```
 
 This puts `sx` on your PATH via `~/.local/bin/sx`. Works from any directory.
@@ -39,7 +39,7 @@ sx briefing all --since 20260314           # all projects, date-scoped
 sx briefing my-project --summarize         # on-demand summarize + briefing
 ```
 
-All data lives in `~/.session-explorer/` (configurable via `sx config`).
+All data lives in `~/.session-lens/` (configurable via `sx config`).
 
 ### Backup raw logs
 
@@ -68,7 +68,7 @@ Dates can be `YYYYMMDD` or `YYYY-MM-DD`.
 
 ## Configuration
 
-All config lives in `~/.session-explorer/config.json`. Use the CLI to view and modify it — no need to find or edit the file directly.
+All config lives in `~/.session-lens/config.json`. Use the CLI to view and modify it — no need to find or edit the file directly.
 
 ```bash
 sx config                           # show settings, paths, alias count
@@ -83,7 +83,7 @@ sx config path                      # print the config file path
 
 | Key | Default | Description |
 |-----|---------|-------------|
-| `data_dir` | `~/.session-explorer` | Where index, extractions, and raw logs are stored |
+| `data_dir` | `~/.session-lens` | Where index, extractions, and raw logs are stored |
 | `claude_dir` | `~/.claude` | Claude Code's data directory |
 | `backup_raw_logs` | `false` | Automatically copy raw JSONL files when indexing |
 | `backup_dir` | `~/.backups` | Location for full backups |
@@ -119,7 +119,7 @@ sx index --since 20260318 --with-costs # add ccusage token/cost data
 sx index --all                         # everything, no date filter
 ```
 
-**Produces:** `~/.session-explorer/index.json` — one entry per session with:
+**Produces:** `~/.session-lens/index.json` — one entry per session with:
 - File locations (log, subagent dir, tool-results dir, memory dir, plan file)
 - Opening prompt and last prompt (truncated)
 - Stats (entry count, user turns, assistant turns, tool uses)
@@ -143,7 +143,7 @@ sx extract 43995557 --with-subagents         # include subagent log parsing
 sx extract 43995557 --max-entries 500        # cap parsing for huge logs
 ```
 
-**Produces:** `~/.session-explorer/sessions/{id}.json` per session containing:
+**Produces:** `~/.session-lens/sessions/{id}.json` per session containing:
 - All user messages (full text, with human vs system-injected flag)
 - All assistant text responses (with model, stop_reason, tools called)
 - Tool usage timeline and summary counts
@@ -240,7 +240,7 @@ The tool merges five data sources:
 ## Project Structure
 
 ```
-session-explorer/
+session-lens/
 ├── src/session_explorer/       # Python package
 │   ├── cli.py                  # CLI entry point (sx command)
 │   ├── cmd_index.py            # sx index
@@ -258,13 +258,14 @@ session-explorer/
 │   └── prompts/
 │       └── summarize-session.md
 ├── docs/
-│   └── improvements.md         # Design decisions and improvement plan
+│   ├── improvements.md         # Design decisions and improvement plan
+│   └── roadmap.md              # Feature roadmap and ideas
 ├── NOTES.md                    # Development notes and known issues
 ├── pyproject.toml              # Package definition
 ├── .gitignore
 └── README.md
 
-~/.session-explorer/            # Data dir (not in repo)
+~/.session-lens/            # Data dir (not in repo)
 ├── config.json                 # Configuration
 ├── index.json                  # Session index
 ├── sessions/*.json             # Extractions with summaries
@@ -286,7 +287,7 @@ Or for programmatic access:
 import json
 
 # Load the index
-index = json.load(open(os.path.expanduser("~/.session-explorer/index.json")))
+index = json.load(open(os.path.expanduser("~/.session-lens/index.json")))
 
 # Find substantive sessions for a project
 sessions = [s for s in index["sessions"]
@@ -296,7 +297,7 @@ sessions = [s for s in index["sessions"]
 # Load summaries
 for s in sessions:
     ext = json.load(open(os.path.expanduser(
-        f"~/.session-explorer/sessions/{s['session_id'][:8]}.json")))
+        f"~/.session-lens/sessions/{s['session_id'][:8]}.json")))
     summary = ext.get("summary", {})
     if summary:
         print(summary["one_line"], summary.get("followups", []))

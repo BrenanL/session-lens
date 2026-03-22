@@ -1,4 +1,4 @@
-# Session Explorer Improvements
+# Session Lens Improvements
 
 Planned and implemented improvements based on real-world usage of sx for project-level and time-range queries.
 
